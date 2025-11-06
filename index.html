@@ -1,0 +1,707 @@
+<?php
+session_start();
+if (!isset($_SESSION['status']) || $_SESSION['status'] != 'login') {
+  header("Location: login.html");
+  exit();
+}
+?>
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CRM Pelanggan - Dashboard (Final dengan Edit/Hapus)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#f4f7fb; --card:#ffffff; --muted:#6b7280; --primary:#0f4c81; --accent:#0b78d1;
+      --radius:10px; --shadow: 0 6px 18px rgba(12,38,76,0.08);
+      font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:#0b1220}
+    .app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+    .sidebar{background:linear-gradient(180deg,#072a4a 0%, #0f4c81 100%);color:#fff;padding:20px}
+    .logo{font-weight:700;font-size:18px;margin-bottom:20px}
+    .nav{list-style:none;padding:0;margin:0}
+    .nav li{padding:10px 12px;border-radius:8px;margin-bottom:6px;cursor:pointer}
+    .nav li:hover{background:rgba(255,255,255,0.06)}
+    .nav li.active{background:rgba(255,255,255,0.12)}
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;background:transparent}
+    .header-left{display:flex;gap:16px;align-items:center}
+    .date-box{background:var(--card);padding:8px 12px;border-radius:8px;box-shadow:var(--shadow)}
+    .main{padding:18px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
+    .card{background:var(--card);padding:16px;border-radius:var(--radius);box-shadow:var(--shadow)}
+    .card h3{margin:0;font-size:14px;color:var(--muted)}
+    .card .value{font-size:24px;font-weight:600;margin-top:8px}
+    .content{display:flex;gap:16px}
+    .left-col{flex:1}
+    .right-col{width:420px}
+    table{width:100%;border-collapse:collapse}
+    thead th{background:#f1f5f9;padding:10px;text-align:left;font-size:13px;color:var(--muted)}
+    tbody td{padding:10px;background:white;border-bottom:1px solid #eef2f6}
+    .small{font-size:12px;color:var(--muted)}
+    .controls{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+    .btn{padding:8px 12px;border-radius:8px;border:none;cursor:pointer}
+    .btn.primary{background:var(--primary);color:#fff}
+    .btn.ghost{background:transparent;border:1px solid #e6eef9}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:none;align-items:center;justify-content:center;z-index:1000}
+    .modal{background:var(--card);padding:18px;border-radius:12px;width:760px;max-width:95%;max-height:90vh;overflow:auto}
+    .form-row{display:flex;gap:10px;margin-bottom:10px}
+    .form-row input, .form-row select, textarea{flex:1;padding:8px;border-radius:8px;border:1px solid #e6eef9}
+    .calendar{background:var(--card);border-radius:var(--radius);padding:16px}
+    .calendar-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+    .calendar-nav{display:flex;gap:8px}
+    .calendar-nav button{padding:6px 12px;border:none;background:var(--primary);color:white;border-radius:6px;cursor:pointer}
+    .calendar-nav button:hover{background:var(--accent)}
+    .calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+    .calendar-day-header{text-align:center;padding:8px;font-size:11px;font-weight:600;color:var(--muted)}
+    .calendar-day{background:#f8fafc;padding:8px 4px;border-radius:6px;min-height:70px;font-size:12px;cursor:pointer;position:relative}
+    .calendar-day:hover{background:#e2e8f0}
+    .calendar-day.other-month{opacity:0.3}
+    .calendar-day.today{background:#e0f2fe;border:2px solid var(--accent)}
+    .calendar-day-number{font-weight:600;margin-bottom:4px}
+    .calendar-event{background:var(--accent);color:white;padding:2px 4px;border-radius:4px;font-size:10px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .calendar-event.visiting{background:#10b981}
+    .calendar-event.planning{background:#f59e0b}
+    .action-btn{border:0;padding:6px 8px;border-radius:6px;cursor:pointer}
+    .action-edit{background:#fde68a}
+    .action-delete{background:#fecaca}
+    footer{padding:18px;text-align:center;color:var(--muted)}
+    @media (max-width:900px){.app{grid-template-columns:1fr}.right-col{display:none}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo">CRM MONITORING</div>
+      <div class="small">Sistem Monitoring Pelanggan</div>
+      <ul class="nav" id="menu">
+        <li class="active" data-page="dashboard">Dashboard</li>
+        <li data-page="masterpelanggan">Master Pelanggan</li>
+      </ul>
+    </aside>
+
+    <main style="background:transparent">
+      <header>
+        <div class="header-left">
+          <h2 style="margin:0">Dashboard</h2>
+          <div class="date-box" id="datetime">--</div>
+        </div>
+        <div>
+          <button class="btn ghost" id="open-sample">➕ Tambah Sample Event</button>
+        </div>
+      </header>
+
+      <section class="main" id="page-root">
+        <!-- Pages injected here -->
+      </section>
+
+      <footer>© 2025 CRM Monitoring System</footer>
+    </main>
+  </div>
+
+  <!-- Modal: View events on date -->
+  <div class="modal-backdrop" id="modal-view">
+    <div class="modal" role="dialog" id="modal-view-inner">
+      <h3 id="modal-view-title">Kegiatan</h3>
+      <div id="modal-view-body" style="margin-top:8px"></div>
+      <div style="text-align:right;margin-top:12px">
+        <button class="btn" id="modal-view-close">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add/Edit Kegiatan -->
+  <div class="modal-backdrop" id="modal-add-edit">
+    <div class="modal" role="dialog" id="modal-add-edit-inner">
+      <h3 id="modal-add-edit-title">Tambah / Edit Kegiatan</h3>
+      <div style="margin-top:8px">
+        <div class="form-row">
+          <select id="ae-type">
+            <option value="visiting">Visiting</option>
+            <option value="planning">Planning</option>
+          </select>
+          <input id="ae-id" placeholder="ID (opsional)" />
+        </div>
+        <div class="form-row">
+          <input id="ae-date" type="date" />
+          <input id="ae-cost" placeholder="Biaya (angka, contoh: 1500000)" />
+        </div>
+        <div class="form-row">
+          <select id="ae-idcust"></select>
+          <select id="ae-idcc"></select>
+        </div>
+        <div class="form-row">
+          <select id="ae-pic"></select>
+          <input id="ae-desc" placeholder="Deskripsi / hasil / nama kegiatan" />
+        </div>
+        <div style="text-align:right;margin-top:10px">
+          <button class="btn" id="ae-cancel">Batal</button>
+          <button class="btn primary" id="ae-save">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Customer -->
+  <div class="modal-backdrop" id="modal-edit-cust">
+    <div class="modal" role="dialog">
+      <h3>Edit Pelanggan</h3>
+      <div style="margin-top:8px">
+        <div class="form-row">
+          <input id="ec-id" disabled />
+          <input id="ec-date" type="date" />
+        </div>
+        <div class="form-row">
+          <input id="ec-name" placeholder="Nama Pelanggan" />
+        </div>
+        <div style="text-align:right;margin-top:10px">
+          <button class="btn" id="ec-cancel">Batal</button>
+          <button class="btn primary" id="ec-save">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /********************
+     Data (in-memory)
+    ********************/
+    const masterpelanggan = [
+      { idcust: 'CUST001', tglbuat: '2025-06-01', namacust: 'Pemkab Kendari' },
+      { idcust: 'CUST002', tglbuat: '2025-06-15', namacust: 'PT Maju Jaya' }
+    ];
+
+    const pic = [
+      { idpic: 'PIC01', idcust: 'CUST001', namapic: 'Budi', jabatan: 'Manager', nohp: '0812345...', email: 'budi@mail.com' },
+      { idpic: 'PIC02', idcust: 'CUST001', namapic: 'Santi', jabatan: 'Staff', nohp: '0812987...', email: 'santi@mail.com' },
+      { idpic: 'PIC03', idcust: 'CUST002', namapic: 'Ahmad', jabatan: 'Direktur', nohp: '0813456...', email: 'ahmad@mail.com' }
+    ];
+
+    const pelanggancc = [
+      { idcust:'CUST001', idcc:'CC01', namadinas:'Dinas Pendidikan', pic:['PIC01','PIC02'] },
+      { idcust:'CUST002', idcc:'CC02', namadinas:'Divisi Procurement', pic:['PIC03'] }
+    ];
+
+    const jenis_kegiatan = [ 
+      { id:1, namakegiatan:'Kunjungan Rutin' }, 
+      { id:2, namakegiatan:'Follow-up Undangan' },
+      { id:3, namakegiatan:'Presentasi Produk' }
+    ];
+
+    // visiting & planning include biaya
+    const visiting = [
+      { idvisit:'VST001', tglvisit:'2025-06-10', hasilvisit_kesepakatan:'Permintaan harga', evident:'photo_dok.pdf', voicenote:'voice1.mp3', jadwalselanjutnya:'2025-06-17', idcust:'CUST001', idcc:'CC01', pic:'PIC01', biaya:500000 },
+      { idvisit:'VST002', tglvisit:'2025-10-15', hasilvisit_kesepakatan:'Demo produk berhasil', evident:'demo.pdf', voicenote:'voice2.mp3', jadwalselanjutnya:'2025-10-22', idcust:'CUST002', idcc:'CC02', pic:'PIC03', biaya:1500000 }
+    ];
+
+    const planning = [
+      { idplan:'PLN001', tgl:'2025-06-17', jeniskegiatan:2, jadwalselanjutnya:'-', idvisit:'VST001', biaya:250000 },
+      { idplan:'PLN002', tgl:'2025-10-22', jeniskegiatan:1, jadwalselanjutnya:'-', idvisit:'VST002', biaya:750000 },
+      { idplan:'PLN003', tgl:'2025-10-25', jeniskegiatan:3, jadwalselanjutnya:'-', idvisit:'VST002', biaya:1000000 }
+    ];
+
+    const dokumen_kegiatan = [];
+
+    /********************
+     Helpers
+    ********************/
+    function $(sel){return document.querySelector(sel)}
+    function $all(sel){return Array.from(document.querySelectorAll(sel))}
+    function formatDateISO(d){ if(!d) return '-' ; const dt = new Date(d); if(isNaN(dt)) return d; return dt.toISOString().slice(0,10); }
+    function nowDateTime(){ const d = new Date(); return d.toLocaleString('id-ID', { dateStyle:'full', timeStyle:'short' }); }
+    function nextId(prefix, arr, field){ const nums = arr.map(x=>{ const m = x[field].match(/(\d+)$/); return m?parseInt(m[1],10):0 }).filter(Boolean); const n = nums.length?Math.max(...nums)+1:1; return prefix + String(n).padStart(3,'0'); }
+
+    /********************
+     Render Pages
+    ********************/
+    function renderPage(){
+      const root = $('#page-root');
+      const active = document.querySelector('.nav li.active').dataset.page;
+      if(active==='dashboard') root.innerHTML = renderDashboard();
+      if(active==='masterpelanggan') root.innerHTML = renderMasterPelanggan();
+      hydrateListeners();
+    }
+
+    function renderDashboard(){
+      const jumlahP = masterpelanggan.length;
+      const jumlahV = visiting.length;
+      const jumlahPL = planning.length;
+
+      return `
+        <div class="grid-3">
+          <div class="card"><h3>Total Pelanggan</h3><div class="value">${jumlahP}</div></div>
+          <div class="card"><h3>Total Visiting</h3><div class="value">${jumlahV}</div></div>
+          <div class="card"><h3>Total Planning</h3><div class="value">${jumlahPL}</div></div>
+        </div>
+
+        <div class="content">
+          <div class="left-col">
+            <div class="card" style="margin-bottom:16px">
+              <h3>📅 Kalender Kegiatan</h3>
+              <div id="calendar-container"></div>
+            </div>
+
+            <div class="card" style="margin-bottom:16px">
+              <h3>🕒 Kunjungan Terakhir</h3>
+              <table>
+                <thead><tr><th>ID Visit</th><th>Tanggal</th><th>Pelanggan</th><th>Hasil</th></tr></thead>
+                <tbody>
+                ${visiting.slice(-5).reverse().map(v=>`<tr><td>${v.idvisit}</td><td>${v.tglvisit}</td><td>${v.idcust}</td><td class="small">${v.hasilvisit_kesepakatan}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card">
+              <h3>📈 Grafik Kunjungan</h3>
+              <canvas id="chartVisits" height="120"></canvas>
+            </div>
+          </div>
+
+          <aside class="right-col">
+            <div class="card">
+              <h3>📌 Upcoming Planning</h3>
+              <table>
+                <thead><tr><th>ID Plan</th><th>Tanggal</th><th>Kegiatan</th><th>Biaya</th></tr></thead>
+                <tbody>
+                  ${planning.map(p=>`<tr><td>${p.idplan}</td><td>${p.tgl}</td><td class="small">${jenis_kegiatan.find(j=>j.id==p.jeniskegiatan)?.namakegiatan||'-'}</td><td>Rp ${ (p.biaya||0).toLocaleString('id-ID') }</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </aside>
+        </div>
+      `;
+    }
+
+    function renderMasterPelanggan(){
+      // Build kegiatan table (visiting + planning combined)
+      const kegiatanRows = [
+        ...visiting.map(v=>({ type:'visiting', id:v.idvisit, date:v.tglvisit, desc:v.hasilvisit_kesepakatan, idcust:v.idcust, idcc:v.idcc, pic:v.pic, biaya:v.biaya })),
+        ...planning.map(p=>({ type:'planning', id:p.idplan, date:p.tgl, desc: jenis_kegiatan.find(j=>j.id==p.jeniskegiatan)?.namakegiatan || 'Planning', idcust:'-', idcc:'-', pic:'-', biaya:p.biaya }))
+      ].sort((a,b)=> new Date(a.date) - new Date(b.date));
+
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3>Master Pelanggan</h3>
+            <div>
+              <button class="btn ghost" id="add-kegiatan">➕ Tambah Kegiatan</button>
+              <button class="btn primary" id="add-master">➕ Tambah Pelanggan</button>
+            </div>
+          </div>
+
+          <h4 style="margin:8px 0 6px">Daftar Pelanggan</h4>
+          <table>
+            <thead><tr><th>ID</th><th>Tgl Buat</th><th>Nama Pelanggan</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${masterpelanggan.map(m=>`<tr>
+                <td>${m.idcust}</td>
+                <td>${m.tglbuat}</td>
+                <td>${m.namacust}</td>
+                <td>
+                  <button class="action-btn action-edit" data-act="edit-cust" data-id="${m.idcust}">✏️</button>
+                  <button class="action-btn action-delete" data-act="del-cust" data-id="${m.idcust}">🗑️</button>
+                </td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+
+          <div style="margin-top:16px">
+            <h4 style="margin:8px 0 6px">Data PIC</h4>
+            <table>
+              <thead><tr><th>ID PIC</th><th>Nama</th><th>Pelanggan</th><th>No HP</th></tr></thead>
+              <tbody>${pic.map(p=>`<tr><td>${p.idpic}</td><td>${p.namapic}</td><td>${p.idcust}</td><td>${p.nohp}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+
+          <div style="margin-top:16px">
+            <h4 style="margin:8px 0 6px">Cost Centers (CC)</h4>
+            <table>
+              <thead><tr><th>ID CC</th><th>Nama Dinas/Divisi</th><th>PIC</th></tr></thead>
+              <tbody>${pelanggancc.map(c=>`<tr><td>${c.idcc}</td><td>${c.namadinas}</td><td>${c.pic.join(', ')}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+
+          <div style="margin-top:16px">
+            <h4 style="margin:8px 0 6px">Daftar Kegiatan (Visiting & Planning)</h4>
+            <table>
+              <thead><tr><th>Tipe</th><th>ID</th><th>Tanggal</th><th>Deskripsi</th><th>Biaya</th><th>Aksi</th></tr></thead>
+              <tbody>
+                ${kegiatanRows.map(k=>`<tr>
+                  <td>${k.type}</td>
+                  <td>${k.id}</td>
+                  <td>${k.date}</td>
+                  <td class="small">${k.desc}</td>
+                  <td>Rp ${(k.biaya||0).toLocaleString('id-ID')}</td>
+                  <td>
+                    <button class="action-btn action-edit" data-act="edit-evt" data-type="${k.type}" data-id="${k.id}">✏️</button>
+                    <button class="action-btn action-delete" data-act="del-evt" data-type="${k.type}" data-id="${k.id}">🗑️</button>
+                  </td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    /********************
+     Calendar & Events
+    ********************/
+    let currentMonth = new Date().getMonth();
+    let currentYear = new Date().getFullYear();
+
+    function renderCalendar(){
+      const container = document.getElementById('calendar-container');
+      if(!container) return;
+
+      const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      const dayNames = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const prevMonthDays = new Date(currentYear, currentMonth, 0).getDate();
+
+      let html = `
+        <div class="calendar">
+          <div class="calendar-header">
+            <h3>${monthNames[currentMonth]} ${currentYear}</h3>
+            <div class="calendar-nav">
+              <button id="cal-prev">‹</button>
+              <button id="cal-today">Hari Ini</button>
+              <button id="cal-next">›</button>
+            </div>
+          </div>
+          <div class="calendar-grid">
+            ${dayNames.map(d=>`<div class="calendar-day-header">${d}</div>`).join('')}
+      `;
+
+      for(let i = firstDay - 1; i >= 0; i--){
+        html += `<div class="calendar-day other-month"><div class="calendar-day-number">${prevMonthDays - i}</div></div>`;
+      }
+
+      const today = new Date();
+      for(let day = 1; day <= daysInMonth; day++){
+        const dateStr = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+        const isToday = day === today.getDate() && currentMonth === today.getMonth() && currentYear === today.getFullYear();
+
+        const visitEvents = visiting.filter(v => v.tglvisit === dateStr);
+        const planEvents = planning.filter(p => p.tgl === dateStr);
+
+        html += `<div class="calendar-day ${isToday?'today':''}" data-date="${dateStr}">
+          <div class="calendar-day-number">${day}</div>
+          ${visitEvents.map(v=>`<div class="calendar-event visiting" title="${v.idvisit}: ${v.hasilvisit_kesepakatan}">🚗 ${v.hasilvisit_kesepakatan}</div>`).join('')}
+          ${planEvents.map(p=>`<div class="calendar-event planning" title="${p.idplan}">📋 ${jenis_kegiatan.find(j=>j.id==p.jeniskegiatan)?.namakegiatan || 'Planning'}</div>`).join('')}
+        </div>`;
+      }
+
+      const totalCells = firstDay + daysInMonth;
+      const remainingCells = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+      for(let i = 1; i <= remainingCells; i++){
+        html += `<div class="calendar-day other-month"><div class="calendar-day-number">${i}</div></div>`;
+      }
+
+      html += `</div></div>`;
+      container.innerHTML = html;
+
+      // nav
+      document.getElementById('cal-prev')?.addEventListener('click', ()=>{
+        currentMonth--; if(currentMonth < 0){ currentMonth = 11; currentYear--; }
+        renderCalendar();
+      });
+      document.getElementById('cal-next')?.addEventListener('click', ()=>{
+        currentMonth++; if(currentMonth > 11){ currentMonth = 0; currentYear++; }
+        renderCalendar();
+      });
+      document.getElementById('cal-today')?.addEventListener('click', ()=>{
+        currentMonth = new Date().getMonth(); currentYear = new Date().getFullYear();
+        renderCalendar();
+      });
+
+      // day click
+      document.querySelectorAll('.calendar-day[data-date]').forEach(el=>{
+        el.addEventListener('click', (e)=>{
+          const date = el.dataset.date;
+          showEventsOnDate(date);
+        });
+      });
+    }
+
+    function showEventsOnDate(date){
+      const v = visiting.filter(x => x.tglvisit === date);
+      const p = planning.filter(x => x.tgl === date);
+      const viewBody = $('#modal-view-body');
+      const viewTitle = $('#modal-view-title');
+
+      viewTitle.innerText = '📅 ' + new Date(date).toLocaleDateString('id-ID', { dateStyle:'full' });
+
+      if(v.length === 0 && p.length === 0){
+        viewBody.innerHTML = `<p style="color:var(--muted)">Tidak ada kegiatan pada tanggal ini.</p>`;
+      } else {
+        let total = 0;
+        const lines = [];
+
+        v.forEach(item=>{
+          total += (parseInt(item.biaya || 0,10) || 0);
+          const custName = masterpelanggan.find(m=>m.idcust===item.idcust)?.namacust || item.idcust;
+          lines.push(`<li>🚗 <strong>${item.idvisit}</strong> — ${item.hasilvisit_kesepakatan || '-'} (${custName}) — Rp ${(item.biaya || 0).toLocaleString('id-ID')}</li>`);
+        });
+
+        p.forEach(item=>{
+          total += (parseInt(item.biaya || 0,10) || 0);
+          const jenis = jenis_kegiatan.find(j=>j.id==item.jeniskegiatan)?.namakegiatan || 'Planning';
+          const fromVisit = item.idvisit ? ` (dari ${item.idvisit})` : '';
+          lines.push(`<li>📋 <strong>${item.idplan}</strong> — ${jenis}${fromVisit} — Rp ${(item.biaya || 0).toLocaleString('id-ID')}</li>`);
+        });
+
+        viewBody.innerHTML = `<ul style="margin:0 0 8px 18px;padding:0">${lines.join('')}</ul>
+                              <hr>
+                              <div style="text-align:right;font-weight:700">Total: Rp ${total.toLocaleString('id-ID')}</div>`;
+      }
+
+      openModalView();
+    }
+
+    /********************
+     Edit / Delete logic
+    ********************/
+    // Customer edit
+    function openEditCustomer(id){
+      const cust = masterpelanggan.find(c=>c.idcust===id);
+      if(!cust) return alert('Pelanggan tidak ditemukan');
+      $('#ec-id').value = cust.idcust;
+      $('#ec-date').value = cust.tglbuat;
+      $('#ec-name').value = cust.namacust;
+      $('#modal-edit-cust').style.display = 'flex';
+    }
+    function saveEditCustomer(){
+      const id = $('#ec-id').value;
+      const idx = masterpelanggan.findIndex(c=>c.idcust===id);
+      if(idx===-1) return alert('Pelanggan tidak ditemukan');
+      masterpelanggan[idx].tglbuat = $('#ec-date').value || masterpelanggan[idx].tglbuat;
+      masterpelanggan[idx].namacust = $('#ec-name').value || masterpelanggan[idx].namacust;
+      $('#modal-edit-cust').style.display = 'none';
+      renderPage();
+    }
+    function deleteCustomer(id){
+      if(!confirm('Yakin ingin menghapus pelanggan ' + id + '? Semua kegiatan terkait TIDAK akan dihapus otomatis.')) return;
+      const idx = masterpelanggan.findIndex(c=>c.idcust===id);
+      if(idx>-1) masterpelanggan.splice(idx,1);
+      // Optionally remove PIC/CC linked (not removing here to be safe)
+      renderPage();
+    }
+
+    // Event edit (visiting/planning)
+    function openEditEvent(type, id){
+      if(type==='visiting'){
+        const rec = visiting.find(v=>v.idvisit===id);
+        if(!rec) return alert('Event visiting tidak ditemukan');
+        $('#ae-type').value = 'visiting';
+        $('#ae-id').value = rec.idvisit;
+        $('#ae-date').value = rec.tglvisit;
+        $('#ae-cost').value = rec.biaya || '';
+        $('#ae-idcust').value = rec.idcust || '';
+        $('#ae-idcc').value = rec.idcc || '';
+        $('#ae-pic').value = rec.pic || '';
+        $('#ae-desc').value = rec.hasilvisit_kesepakatan || '';
+      } else {
+        const rec = planning.find(p=>p.idplan===id);
+        if(!rec) return alert('Event planning tidak ditemukan');
+        $('#ae-type').value = 'planning';
+        $('#ae-id').value = rec.idplan;
+        $('#ae-date').value = rec.tgl;
+        $('#ae-cost').value = rec.biaya || '';
+        $('#ae-idcust').value = masterpelanggan[0]?.idcust || '';
+        $('#ae-idcc').value = '';
+        $('#ae-pic').value = '';
+        $('#ae-desc').value = jenis_kegiatan.find(j=>j.id==rec.jeniskegiatan)?.namakegiatan || '';
+      }
+      // show modal
+      openModalAddEdit();
+    }
+
+    function deleteEvent(type, id){
+      if(!confirm('Yakin ingin menghapus kegiatan ini?')) return;
+      if(type==='visiting'){
+        const idx = visiting.findIndex(v=>v.idvisit===id);
+        if(idx>-1) visiting.splice(idx,1);
+      } else {
+        const idx = planning.findIndex(p=>p.idplan===id);
+        if(idx>-1) planning.splice(idx,1);
+      }
+      renderPage();
+    }
+
+    /********************
+     Add/Edit modal handlers
+    ********************/
+    function openModalAddEdit(){
+      $('#modal-add-edit').style.display = 'flex';
+      // populate selects
+      const sc = $('#ae-idcust'); sc.innerHTML = masterpelanggan.map(m=>`<option value="${m.idcust}">${m.idcust} — ${m.namacust}</option>`).join('');
+      const scc = $('#ae-idcc'); scc.innerHTML = pelanggancc.map(c=>`<option value="${c.idcc}">${c.idcc} — ${c.namadinas}</option>`).join('');
+      const sp = $('#ae-pic'); sp.innerHTML = pic.map(p=>`<option value="${p.idpic}">${p.idpic} — ${p.namapic}</option>`).join('');
+    }
+
+    function closeModalAddEdit(){ $('#modal-add-edit').style.display = 'none'; }
+
+    function saveAddEdit(){
+      const type = $('#ae-type').value;
+      const idraw = $('#ae-id').value.trim();
+      const date = $('#ae-date').value;
+      const kost = parseInt(($('#ae-cost').value || '0').replace(/[^0-9]/g,''),10) || 0;
+      const idcust = $('#ae-idcust').value;
+      const idcc = $('#ae-idcc').value;
+      const picv = $('#ae-pic').value;
+      const desc = $('#ae-desc').value || (type==='visiting' ? 'Visiting' : 'Planning');
+
+      if(!date){ alert('Tanggal harus diisi'); return; }
+
+      if(type === 'visiting'){
+        if(idraw){
+          // edit existing
+          const idx = visiting.findIndex(v=>v.idvisit===idraw);
+          if(idx>-1){
+            visiting[idx].tglvisit = date;
+            visiting[idx].hasilvisit_kesepakatan = desc;
+            visiting[idx].idcust = idcust;
+            visiting[idx].idcc = idcc;
+            visiting[idx].pic = picv;
+            visiting[idx].biaya = kost;
+            alert('✅ Visiting diperbarui');
+          } else {
+            // create new with provided id
+            visiting.push({ idvisit:idraw, tglvisit:date, hasilvisit_kesepakatan:desc, evident:'-', voicenote:'-', jadwalselanjutnya:'', idcust, idcc, pic:picv, biaya:kost });
+            alert('✅ Visiting baru disimpan: ' + idraw);
+          }
+        } else {
+          const nid = nextId('VST', visiting, 'idvisit');
+          visiting.push({ idvisit:nid, tglvisit:date, hasilvisit_kesepakatan:desc, evident:'-', voicenote:'-', jadwalselanjutnya:'', idcust, idcc, pic:picv, biaya:kost });
+          alert('✅ Visiting baru disimpan: ' + nid);
+        }
+      } else { // planning
+        if(idraw){
+          const idx = planning.findIndex(p=>p.idplan===idraw);
+          if(idx>-1){
+            planning[idx].tgl = date;
+            // update biaya and keep jeniskegiatan same
+            planning[idx].biaya = kost;
+            alert('✅ Planning diperbarui');
+          } else {
+            planning.push({ idplan:idraw, tgl:date, jeniskegiatan: jenis_kegiatan[0]?.id || 1, jadwalselanjutnya:'-', idvisit:'', biaya:kost });
+            alert('✅ Planning baru disimpan: ' + idraw);
+          }
+        } else {
+          const nid = nextId('PLN', planning, 'idplan');
+          planning.push({ idplan:nid, tgl:date, jeniskegiatan: jenis_kegiatan[0]?.id || 1, jadwalselanjutnya:'-', idvisit:'', biaya:kost });
+          alert('✅ Planning baru disimpan: ' + nid);
+        }
+      }
+
+      closeModalAddEdit();
+      renderPage();
+    }
+
+    /********************
+     Hydrate listeners + chart
+    ********************/
+    function hydrateListeners(){
+      renderCalendar();
+
+      // Chart
+      if(document.getElementById('chartVisits')){
+        const ctx = document.getElementById('chartVisits').getContext('2d');
+        const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const monthlyCounts = new Array(12).fill(0);
+        visiting.forEach(v=>{
+          try{ const m = new Date(v.tglvisit).getMonth(); monthlyCounts[m] += 1; }catch(e){}
+        });
+        const data = { labels, datasets:[{ label:'Jumlah Kunjungan', data:monthlyCounts, tension:0.3, borderColor: '#0f4c81', backgroundColor: 'rgba(15,76,129,0.1)', fill: true }] };
+        if(window._chartVisits) window._chartVisits.destroy();
+        window._chartVisits = new Chart(ctx,{type:'line',data, options:{responsive:true, maintainAspectRatio:true}});
+      }
+
+      // sample button
+      $('#open-sample').onclick = ()=>{
+        const nid = nextId('VST', visiting, 'idvisit');
+        visiting.push({ idvisit:nid, tglvisit:formatDateISO(new Date()), hasilvisit_kesepakatan:'Sample visit - presentasi produk', evident:'-', voicenote:'-', jadwalselanjutnya:'', idcust:'CUST001', idcc:'CC01', pic:'PIC01', biaya:300000 });
+        alert('✅ Sample event berhasil ditambahkan!');
+        renderPage();
+      }
+
+      // modal view close
+      $('#modal-view-close').onclick = ()=>closeModalView();
+      document.addEventListener('click', e=>{ if(e.target.id==='modal-view') closeModalView(); });
+
+      // add master
+      $('#add-master')?.addEventListener('click', ()=>{
+        const nama = prompt('Nama Pelanggan:');
+        if(nama){
+          const nid = nextId('CUST', masterpelanggan, 'idcust');
+          masterpelanggan.push({ idcust:nid, tglbuat:formatDateISO(new Date()), namacust:nama });
+          renderPage();
+        }
+      });
+
+      // add kegiatan
+      $('#add-kegiatan')?.addEventListener('click', ()=>openModalAddEdit());
+
+      // modal add/edit handlers
+      $('#ae-cancel').onclick = ()=>closeModalAddEdit();
+      $('#ae-save').onclick = ()=>saveAddEdit();
+
+      // edit customer modal handlers
+      $('#ec-cancel').onclick = ()=>$('#modal-edit-cust').style.display = 'none';
+      $('#ec-save').onclick = ()=>saveEditCustomer();
+
+      // global action buttons (edit/delete) in master page - delegated
+      setTimeout(()=>{ // run after DOM injected
+        document.querySelectorAll('[data-act]').forEach(btn=>{
+          btn.onclick = (ev)=>{
+            const act = btn.dataset.act;
+            if(act === 'edit-cust'){
+              openEditCustomer(btn.dataset.id);
+            } else if(act === 'del-cust'){
+              deleteCustomer(btn.dataset.id);
+            } else if(act === 'edit-evt'){
+              openEditEvent(btn.dataset.type, btn.dataset.id);
+            } else if(act === 'del-evt'){
+              deleteEvent(btn.dataset.type, btn.dataset.id);
+            }
+          };
+        });
+      }, 60);
+
+      // nav
+      $all('.nav li').forEach(li=> li.onclick = (ev)=>{ 
+        $all('.nav li').forEach(x=>x.classList.remove('active')); 
+        ev.target.classList.add('active'); 
+        renderPage(); 
+      });
+    }
+
+    function openModalView(){ $('#modal-view').style.display='flex'; }
+    function closeModalView(){ $('#modal-view').style.display='none'; }
+
+    /********************
+     Init
+    ********************/
+    (function init(){
+      $('#datetime').innerText = nowDateTime();
+      setInterval(()=>{ $('#datetime').innerText = nowDateTime(); }, 60000);
+
+      renderPage();
+
+      // close modals on backdrop click
+      document.addEventListener('click', e=>{ 
+        if(e.target.id==='modal-add-edit') closeModalAddEdit();
+        if(e.target.id==='modal-edit-cust') $('#modal-edit-cust').style.display='none';
+        if(e.target.id==='modal-view') closeModalView();
+      });
+    })();
+  </script>
+</body>
+</html>
